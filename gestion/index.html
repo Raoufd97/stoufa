@@ -196,8 +196,10 @@ nav.tabs svg{width:22px;height:22px}
 .mtags{display:flex;gap:6px;flex-wrap:wrap}
 .tagpromo{font-size:12px;font-weight:700;color:var(--bad);background:var(--bad-bg);padding:2px 8px;border-radius:10px;white-space:nowrap}
 .prixold{font-size:13px;color:var(--muted);text-decoration:line-through;white-space:nowrap;text-align:right}
-.promo-box{border-color:var(--bad)}
-.promo-box .flabel{color:var(--bad)}
+.fpromo{border:1px dashed var(--bad);border-radius:12px;padding:10px 12px 4px;margin:-4px 0 14px}
+.fpromo>.flabel{color:var(--bad)}
+.fpromo .field{margin-bottom:8px}
+.fpromo #prinfo:empty{display:none}
 .tagrupt{font-size:12px;font-weight:600;color:var(--warn);background:var(--warn-bg);padding:2px 8px;border-radius:10px;white-space:nowrap}
 .lnk{border:0;background:none;color:var(--accent);font-weight:600;font-size:13px;padding:4px 0;text-align:left}
 .tbtn{border:0;background:none;color:var(--tag);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:6px 2px;margin-left:4px;font-size:inherit}
@@ -530,7 +532,6 @@ function openDetail(id,opt={}){
   const surListe=courses.find(c=>!c.fait&&!c.ignore&&c.produitId===p.id);
   const [c,l]=etat(p);
   const marge=known(p.prixVente)&&known(cout(p))?prixEff(p)-cout(p):null;
-  const promoFini=known(p.promo)&&p.promo>0&&!promoOn(p)&&p.promoFin&&p.promoFin<todayKey();
   openSheet(`<div class="panel-h"><h2>${esc(p.nom)}</h2><button class="close" type="button" aria-label="Fermer">×</button></div>
     ${pic(p)?`<img class="bigphoto" src="${esc(pic(p))}" alt="Photo de ${esc(p.nom)}">`:''}
     <div class="meta" style="font-size:15px">${locTag(p)}<span>${esc(catLabel(p))}</span>${promoTag(p)}<span class="qty ${c}" id="dqty">${esc(l)}</span></div>
@@ -552,13 +553,6 @@ function openDetail(id,opt={}){
       <div class="field"><label for="rp">Prix d'achat (millimes)</label><input id="rp" class="mm" inputmode="numeric" value="${known(p.prixAchat)?esc(String(p.prixAchat)):''}" placeholder="facultatif">${mmHint(p.prixAchat)}</div></div>
       <div class="field"><label for="rd">Date de l'achat</label><input id="rd" type="date" class="dinput" value="${esc(approDate)}" max="${esc(todayKey())}"></div>
       <button class="btn primary" type="button" id="rok">Ajouter au stock</button></div>
-    <div class="box promo-box" id="promo"><div class="flabel">Promo${promoOn(p)?' en cours':''}</div>
-      ${!known(p.prixVente)?`<p class="hint">Ajoute d'abord un prix de vente avec « Modifier ».</p>`:`
-      ${promoFini?`<p class="hint">La dernière promo s'est terminée le ${esc(new Date(p.promoFin+'T12:00').toLocaleDateString('fr-FR'))}.</p>`:''}
-      <div class="row2"><div class="field"><label for="prred">Réduction (millimes)</label><input id="prred" class="mm" inputmode="numeric" value="${promoOn(p)?esc(String(p.promo)):''}" placeholder="ex. 2000">${mmHint(promoOn(p)?p.promo:null)}</div>
-        <div class="field"><label for="prfin">Jusqu'au (facultatif)</label><input id="prfin" type="date" class="dinput" value="${promoOn(p)&&p.promoFin?esc(p.promoFin):''}" min="${esc(todayKey())}"></div></div>
-      <div id="prinfo" class="hint"></div>
-      <div class="actions"><button class="btn primary" type="button" id="prok">${promoOn(p)?'Modifier la promo':'Lancer la promo'}</button>${promoOn(p)?'<button class="btn" type="button" id="prstop">Arrêter la promo</button>':''}</div>`}</div>
     <button class="btn block" type="button" id="tolist">${surListe?"Déjà dans l'appro (×"+surListe.qte+') · ajouter 1':"Ajouter à l'appro"}</button>
     <div class="actions"><button class="btn" type="button" id="edit">Modifier</button><button class="btn" type="button" id="dup">Dupliquer</button></div>
     <button class="btn block" type="button" id="arr">${p.arrete?'Remettre comme disponible':"Marquer « n'existe plus chez le fournisseur »"}</button>
@@ -573,20 +567,6 @@ function openDetail(id,opt={}){
     catch(e){toast('Modification impossible.');b.disabled=false}};
   $('#panel').querySelectorAll('[data-lie]').forEach(b=>b.onclick=()=>openDetail(b.dataset.lie));
   $('#dup').onclick=()=>openForm(null,p.id);
-  if($('#prok')){
-    const prUpd=()=>{const r=pn($('#prred').value),pv=p.prixVente;
-      $('#prinfo').innerHTML=r===null||r<=0?'Indique la réduction en millimes (ou en dinars avec une virgule : 2,5).':(r>=pv?`<span style="color:var(--bad)">La réduction doit être plus petite que le prix (${dt(pv)}).</span>`:`Nouveau prix : <b class="num">${dt(pv-r)}</b> au lieu de ${dt(pv)}, soit <b>−${pctOf(r,pv)} %</b>.`+(known(cout(p))&&pv-r<cout(p)?` <span style="color:var(--bad)">Attention : en dessous du coût d'achat (${dt(cout(p))}).</span>`:''))};
-    $('#prred').addEventListener('input',prUpd); prUpd();
-    $('#prok').onclick=async()=>{const r=pn($('#prred').value),fin=$('#prfin').value||'';
-      if(r===null||r<=0||r>=p.prixVente){toast('Indique une réduction plus petite que le prix de vente.');return}
-      if(fin&&fin<todayKey()){toast('La date de fin est déjà passée.');return}
-      $('#prok').disabled=true;
-      try{await db.doc('produits/'+p.id).update({promo:r,promoFin:fin,promoDebut:promoOn(p)&&p.promoDebut?p.promoDebut:todayKey()});toast('Promo enregistrée : −'+pctOf(r,p.prixVente)+' %');closeSheet()}
-      catch(e){toast('Enregistrement impossible, réessaie.');$('#prok').disabled=false}};
-    if($('#prstop')) $('#prstop').onclick=async()=>{$('#prstop').disabled=true;
-      try{await db.doc('produits/'+p.id).update({promo:null,promoFin:'',promoDebut:null});toast('Promo arrêtée');closeSheet()}
-      catch(e){toast('Modification impossible, réessaie.');$('#prstop').disabled=false}};
-  }
   $('#tolist').onclick=async()=>{const b=$('#tolist');b.disabled=true;try{await addCourse({texte:p.nom,produitId:p.id,qte:1});toast("Ajouté à l'appro");closeSheet()}catch(e){toast('Ajout impossible, réessaie.');b.disabled=false}};
   if(known(opt.prixAchat)){const r=$('#rp');r.value=opt.prixAchat;r.dispatchEvent(new Event('input',{bubbles:true}))}
   if(opt.qte){$('#rq').value=opt.qte;setTimeout(()=>{const r=$('#reappro');if(r)r.scrollIntoView({block:'center'})},60)}
@@ -732,6 +712,10 @@ function openForm(id,dupId,opt={}){
       <span class="hint" id="flst"></span>
       <label for="femp" class="flabel" style="margin-top:4px">Repère écrit (facultatif)</label><input id="femp" value="${esc(f.emplacement)}" placeholder="ex. A3, vitrine, tiroir du bas" autocapitalize="characters"></div>
     <div class="row2">${priceField('fpa',"Prix d'achat (millimes)",s?s.prixAchat:(opt.prefill&&known(opt.prefill.prixAchat)?opt.prefill.prixAchat:undefined))}${priceField('fpv','Prix de vente (millimes)',s?s.prixVente:undefined)}</div>
+    <div class="fpromo"><span class="flabel">Promo (facultatif)</span>
+      <div class="row2"><div class="field"><label for="prred">Réduction (millimes)</label><input id="prred" class="mm" inputmode="numeric" value="${p&&promoOn(p)?esc(String(p.promo)):''}" placeholder="vide = pas de promo"></div>
+        <div class="field"><label for="prfin">Jusqu'au</label><input id="prfin" type="date" class="dinput" value="${p&&promoOn(p)&&p.promoFin?esc(p.promoFin):''}" min="${esc(todayKey())}"></div></div>
+      <p class="hint" id="prinfo"></p></div>
     <div class="row2"><div class="field"><label for="fst">Quantité en stock</label><input id="fst" inputmode="numeric" value="${esc(String(f.stock))}" placeholder="0"></div>
       <div class="field"><label for="fse">Alerte si ≤</label><input id="fse" inputmode="numeric" value="${esc(String(f.seuil))}"></div></div>
     ${p?`<p class="hint" style="margin-top:-6px">Changer la quantité ici sert à corriger une erreur de saisie : ça ne compte ni comme une vente, ni comme un achat.</p>`:''}
@@ -741,7 +725,14 @@ function openForm(id,dupId,opt={}){
       <div class="lies" id="flies"></div>
       <div class="combo"><input id="flq" type="text" autocomplete="off" placeholder="Chercher une pièce à rattacher…"><div id="flsug" class="sug" hidden></div></div></div>
     <button class="btn primary block" type="button" id="fsave">${p?'Enregistrer':'Ajouter la pièce'}</button>`);
-  ['fpa','fpv'].forEach(k=>{const cb=$('#'+k+'-x'),inp=$('#'+k);cb.onchange=()=>{inp.disabled=cb.checked;if(cb.checked)inp.value='';else inp.focus()}});
+  ['fpa','fpv'].forEach(k=>{const cb=$('#'+k+'-x'),inp=$('#'+k);cb.onchange=()=>{inp.disabled=cb.checked;if(cb.checked)inp.value='';else inp.focus();prUpd()}});
+  // Promo : on saisit la réduction en millimes, le pourcentage est calculé
+  const prUpd=()=>{const r=pn($('#prred').value),pv=$('#fpv-x').checked?null:pn($('#fpv').value),pa=$('#fpa-x').checked?null:pn($('#fpa').value),o=$('#prinfo');
+    if(r===null||r<=0){o.innerHTML='';return}
+    if(!known(pv)){o.innerHTML='<span style="color:var(--bad)">Indique d\'abord le prix de vente.</span>';return}
+    if(r>=pv){o.innerHTML=`<span style="color:var(--bad)">La réduction doit être plus petite que le prix (${dt(pv)}).</span>`;return}
+    o.innerHTML=`Prix promo : <b class="num">${dt(pv-r)}</b> au lieu de ${dt(pv)}, soit <b>−${pctOf(r,pv)} %</b>`+(known(pa)&&pv-r<pa?` · <span style="color:var(--bad)">sous le prix d'achat</span>`:'')};
+  ['prred','fpv','fpa'].forEach(k=>$('#'+k).addEventListener('input',prUpd)); prUpd();
   $('#fcat').querySelectorAll('button').forEach(b=>b.onclick=()=>{f.categorie=b.dataset.c;$('#fcat').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#fmodf').hidden=f.categorie!=='moto'});
   $('#fmod').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.m;f.modeles=f.modeles.includes(k)?f.modeles.filter(x=>x!==k):[...f.modeles,k];b.setAttribute('aria-pressed',f.modeles.includes(k))});
   const liens=new Set(liesDe(s).map(x=>x.id));
@@ -807,6 +798,12 @@ function openForm(id,dupId,opt={}){
   $('#fsave').onclick=async()=>{
     const nom=$('#fnom').value.trim(); if(!nom){toast('Donne un nom à la pièce.');$('#fnom').focus();return}
     const data={nom,categorie:f.categorie,emplacement:$('#femp').value.trim().toUpperCase(),prixAchat:$('#fpa-x').checked?null:pn($('#fpa').value),prixVente:$('#fpv-x').checked?null:pn($('#fpv').value),seuil:Math.max(0,int($('#fse').value)??0),notes:$('#fno').value.trim()};
+    const prR=pn($('#prred').value),prF=$('#prfin').value||'';
+    if(prR!==null&&prR>0){
+      if(!known(data.prixVente)||prR>=data.prixVente){toast('La promo doit être plus petite que le prix de vente.');$('#prred').focus();return}
+      if(prF&&prF<todayKey()){toast('La date de fin de la promo est déjà passée.');$('#prfin').focus();return}
+      Object.assign(data,{promo:prR,promoFin:prF,promoDebut:p&&promoOn(p)&&p.promoDebut?p.promoDebut:todayKey()});
+    }else if(p&&known(p.promo)) Object.assign(data,{promo:null,promoFin:'',promoDebut:null});
     if(newPhoto){data.photo=newPhoto.id||null;data.photoData=newPhoto.data||null}
     if(newLoc){data.emplacementPhoto=newLoc.id||null;data.emplacementPhotoData=newLoc.data||null}
     data.lies=[...liens];
