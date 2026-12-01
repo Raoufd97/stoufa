@@ -42,6 +42,7 @@ h1{font-family:var(--f-display);font-weight:700;font-size:28px;letter-spacing:.0
 .brand small{color:var(--muted);font-size:13px}
 .search{margin-top:10px;display:flex;gap:8px}
 .search input{flex:1;min-width:0;height:44px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:0 14px}
+.search select{flex:none;height:44px;border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:10px;padding:0 8px;font:inherit;font-size:14px}
 .chips{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
 .chip{flex:none;height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--line);background:var(--surface);font-size:14px;font-weight:500}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -286,7 +287,8 @@ button.kpi{width:100%;text-align:left;cursor:pointer}
   <div class="wrap">
     <div class="brand"><h1>Boutique de Stoufa</h1><small id="sub">Pièces vélo &amp; moto</small></div>
     <div id="searchbox">
-      <div class="search"><input id="q" type="search" placeholder="Chercher une pièce, un emplacement…" autocomplete="off"></div>
+      <div class="search"><input id="q" type="search" placeholder="Pièce, emplacement ou prix (0,700)…" autocomplete="off">
+        <select id="tri" aria-label="Trier"><option value="nom">A → Z</option><option value="prix-asc">Prix ↑</option><option value="prix-desc">Prix ↓</option></select></div>
       <div class="chips" id="chips"></div>
     </div>
   </div>
@@ -428,6 +430,16 @@ document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('clic
   render(); window.scrollTo(0,0);
 }));
 $('#q').addEventListener('input',e=>{q=e.target.value;render()});
+let tri='nom'; $('#tri').addEventListener('change',e=>{tri=e.target.value;render()});
+/* Recherche par prix : « 0,700 », « 0.7 », « 0,700 dt », « 700 » (millimes) ou « 5 » (dinars).
+   Compare au prix affiché (promo comprise) et au prix normal. */
+function prixCherche(q){
+  const s=norm(q).replace(/\s+/g,'').replace(/(dt|dinars?|millimes?|mm)$/,'');
+  if(!/^\d+([.,]\d{1,3})?$/.test(s)) return null;
+  if(/[.,]/.test(s)) return [Math.round(parseFloat(s.replace(',','.'))*1000)];
+  const n=parseInt(s,10); return [n>=100?n:n*1000];
+}
+const auPrix=(p,c)=>c.some(v=>v===prixEff(p)||v===p.prixVente);
 $('#fab').addEventListener('click',()=>openForm(null));
 
 function renderChips(){
@@ -483,9 +495,19 @@ function renderStock(){
     if(filtre==='promo' && !promoOn(p)) return false;
     return true;
   }).sort((a,b)=>norm(a.nom).localeCompare(norm(b.nom)));
-  let approx=false; if(q.trim()){const r=cherche(list,q,txtP);list=r.items;approx=!r.exact}
+  let approx=false, nPrix=0, cp=null;
+  if(q.trim()){
+    cp=prixCherche(q);
+    const parPrix=cp?list.filter(p=>auPrix(p,cp)):[];
+    nPrix=parPrix.length;
+    if(nPrix){const ids=new Set(parPrix.map(p=>p.id));const r=cherche(list,q,txtP);list=[...parPrix,...(r.exact?r.items.filter(p=>!ids.has(p.id)):[])]}
+    else{const r=cherche(list,q,txtP);list=r.items;approx=!r.exact}
+  }
+  if(tri!=='nom'){const k=p=>known(prixEff(p))?prixEff(p):null;
+    list=[...list].sort((a,b)=>{const x=k(a),y=k(b);if(x===null&&y===null)return 0;if(x===null)return 1;if(y===null)return -1;return tri==='prix-asc'?x-y:y-x})}
   if(!list.length){view.innerHTML=html+`<div class="empty"><p>Rien ne correspond${q?' à « '+esc(q)+' »':''}.</p></div>`;bindEx();return}
-  if(approx) html+=`<p class="hint">Aucune pièce ne contient tous ces mots. Voici celles qui s'en rapprochent :</p>`;
+  if(nPrix) html+=`<p class="hint">${nPrix} pièce${nPrix>1?'s':''} à ${cp.map(dt).join(' ou ')}${list.length>nPrix&&tri==='nom'?', puis celles dont le nom correspond':''} :</p>`;
+  else if(approx) html+=`<p class="hint">Aucune pièce ne contient tous ces mots. Voici celles qui s'en rapprochent :</p>`;
   html+=`<div class="list">`+list.map(p=>{const [c,l]=etat(p);return `<button class="item" type="button" data-id="${esc(p.id)}">${thumb(p)}
     <div class="info"><div class="nom">${esc(p.nom)}</div><div class="meta">${locTag(p)}<span>${esc(catLabel(p))}</span>${promoTag(p)}${p.arrete?'<span class="tagrupt">Plus dispo</span>':''}${p.exemple?'<span>· exemple</span>':''}</div></div>
     <div class="right">${promoOn(p)?`<div class="prixold num">${dt(p.prixVente)}</div>`:''}${known(p.prixVente)?`<div class="prix num">${dt(prixEff(p))}</div>`:`<div class="noprice">Prix de vente ?</div>`}<div class="qty num ${c}">${esc(l)}</div></div></button>`}).join('')+`</div>`;
