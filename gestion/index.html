@@ -569,12 +569,6 @@ function openDetail(id,opt={}){
         <div class="field"><label for="dvqte">Unités vendues</label><div class="step"><button type="button" id="dvminus" aria-label="Une unité de moins">−</button><input id="dvqte" inputmode="numeric" value="1"><button type="button" id="dvplus" aria-label="Une unité de plus">+</button></div></div></div>
       <div id="dvwarn"></div>
       <button class="btn primary block" type="button" id="dvok">Enregistrer la vente</button></div>
-    <div class="box" id="reappro"><div class="flabel">Réapprovisionnement</div>
-      <p class="hint">Ton grand-père a racheté cette pièce ? Note-le ici, sinon le calcul des ventes sera faux.</p>
-      <div class="row2"><div class="field"><label for="rq">Quantité achetée</label><input id="rq" inputmode="numeric" placeholder="0"></div>
-      <div class="field"><label for="rp">Prix d'achat (millimes)</label><input id="rp" class="mm" inputmode="numeric" value="${known(p.prixAchat)?esc(String(p.prixAchat)):''}" placeholder="facultatif">${mmHint(p.prixAchat)}</div></div>
-      <div class="field"><label for="rd">Date de l'achat</label><input id="rd" type="date" class="dinput" value="${esc(approDate)}" max="${esc(todayKey())}"></div>
-      <button class="btn primary" type="button" id="rok">Ajouter au stock</button></div>
     <button class="btn block" type="button" id="tolist">${surListe?"Déjà dans l'appro (×"+surListe.qte+') · ajouter 1':"Ajouter à l'appro"}</button>
     <div class="actions"><button class="btn" type="button" id="edit">Modifier</button><button class="btn" type="button" id="dup">Dupliquer</button></div>
     <button class="btn block" type="button" id="arr">${p.arrete?'Remettre comme disponible':"Marquer « n'existe plus chez le fournisseur »"}</button>
@@ -590,8 +584,6 @@ function openDetail(id,opt={}){
   $('#panel').querySelectorAll('[data-lie]').forEach(b=>b.onclick=()=>openDetail(b.dataset.lie));
   $('#dup').onclick=()=>openForm(null,p.id);
   $('#tolist').onclick=async()=>{const b=$('#tolist');b.disabled=true;try{await addCourse({texte:p.nom,produitId:p.id,qte:1});toast("Ajouté à l'appro");closeSheet()}catch(e){toast('Ajout impossible, réessaie.');b.disabled=false}};
-  if(known(opt.prixAchat)){const r=$('#rp');r.value=opt.prixAchat;r.dispatchEvent(new Event('input',{bubbles:true}))}
-  if(opt.qte){$('#rq').value=opt.qte;setTimeout(()=>{const r=$('#reappro');if(r)r.scrollIntoView({block:'center'})},60)}
   const z=$('#lzoom'); if(z) z.onclick=()=>{$('#lbimg').src=locSrc(p);$('#lightbox').hidden=false};
   const dvUpd=()=>{const q=Math.max(1,int($('#dvqte').value)||1),pr=pn($('#dvprix').value);
     $('#dvok').textContent='Enregistrer la vente'+(pr!==null?' · '+dt(pr*q):'');
@@ -620,20 +612,6 @@ function openDetail(id,opt={}){
     finally{dvBusy=false}
   };
   dvUpd();
-  $('#rok').onclick=async()=>{
-    const qn=int($('#rq').value); if(!qn||qn<1){toast('Indique une quantité.');return}
-    const pa=pn($('#rp').value)??(known(p.prixAchat)?p.prixAchat:null);
-    const k=$('#rd').value||todayKey();
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||k>todayKey()){toast("Choisis une date d'achat valide (pas dans le futur).");return}
-    $('#rok').disabled=true;
-    try{
-      await db.collection('mouvements').add({type:'achat',produitId:p.id,nom:p.nom,qte:qn,prixAchat:pa,prixVente:known(p.prixVente)?p.prixVente:null,date:isoOf(k)});
-      approDate=k;
-      await db.doc('produits/'+p.id).update({stock:(p.stock||0)+qn,prixAchat:pa,coutNet:null});
-      if(opt.courseId){try{await db.doc('courses/'+opt.courseId).update({stocke:true})}catch(e){}}
-      toast('+'+qn+' ajouté'+(qn>1?'s':'')+' au stock'); closeSheet();
-    }catch(e){toast("Enregistrement impossible, réessaie.");$('#rok').disabled=false}
-  };
   $('#del').onclick=()=>{
     $('#confirm').innerHTML=`<div class="confirm"><b>Supprimer « ${esc(p.nom)} » ?</b><span class="hint">La fiche et sa photo seront effacées. L'historique des ventes reste dans le bilan.</span>
       <div class="actions"><button class="btn" type="button" id="cno">Annuler</button><button class="btn danger" type="button" id="cyes">Supprimer</button></div></div>`;
