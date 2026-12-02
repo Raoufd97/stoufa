@@ -551,7 +551,6 @@ $('#lightbox').addEventListener('click',()=>{$('#lightbox').hidden=true});
 
 function openDetail(id,opt={}){
   const p=produits.find(x=>x.id===id); if(!p) return;
-  const surListe=courses.find(c=>!c.fait&&!c.ignore&&c.produitId===p.id);
   const [c,l]=etat(p);
   const marge=known(p.prixVente)&&known(cout(p))?prixEff(p)-cout(p):null;
   openSheet(`<div class="panel-h"><h2>${esc(p.nom)}</h2><button class="close" type="button" aria-label="Fermer">×</button></div>
@@ -569,21 +568,13 @@ function openDetail(id,opt={}){
         <div class="field"><label for="dvqte">Unités vendues</label><div class="step"><button type="button" id="dvminus" aria-label="Une unité de moins">−</button><input id="dvqte" inputmode="numeric" value="1"><button type="button" id="dvplus" aria-label="Une unité de plus">+</button></div></div></div>
       <div id="dvwarn"></div>
       <button class="btn primary block" type="button" id="dvok">Enregistrer la vente</button></div>
-    <button class="btn block" type="button" id="tolist">${surListe?"Déjà dans l'appro (×"+surListe.qte+') · ajouter 1':"Ajouter à l'appro"}</button>
     <div class="actions"><button class="btn" type="button" id="edit">Modifier</button><button class="btn" type="button" id="dup">Dupliquer</button></div>
-    <button class="btn block" type="button" id="arr">${p.arrete?'Remettre comme disponible':"Marquer « n'existe plus chez le fournisseur »"}</button>
     <button class="btn danger block" type="button" id="del">Supprimer</button>
     <div id="confirm"></div>`);
   detId=p.id;
   $('#edit').onclick=()=>openForm(p.id);
-  $('#arr').onclick=async()=>{const b=$('#arr');b.disabled=true;
-    try{ if(p.arrete){await db.doc('produits/'+p.id).update({arrete:false,arreteNote:'',arreteLe:null});toast('Pièce remise comme disponible')}
-         else{await db.doc('produits/'+p.id).update({arrete:true,arreteLe:new Date().toISOString()});toast("Marquée « n'existe plus »")}
-         closeSheet()}
-    catch(e){toast('Modification impossible.');b.disabled=false}};
   $('#panel').querySelectorAll('[data-lie]').forEach(b=>b.onclick=()=>openDetail(b.dataset.lie));
   $('#dup').onclick=()=>openForm(null,p.id);
-  $('#tolist').onclick=async()=>{const b=$('#tolist');b.disabled=true;try{await addCourse({texte:p.nom,produitId:p.id,qte:1});toast("Ajouté à l'appro");closeSheet()}catch(e){toast('Ajout impossible, réessaie.');b.disabled=false}};
   const z=$('#lzoom'); if(z) z.onclick=()=>{$('#lbimg').src=locSrc(p);$('#lightbox').hidden=false};
   const dvUpd=()=>{const q=Math.max(1,int($('#dvqte').value)||1),pr=pn($('#dvprix').value);
     $('#dvok').textContent='Enregistrer la vente'+(pr!==null?' · '+dt(pr*q):'');
