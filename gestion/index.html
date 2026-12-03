@@ -119,6 +119,9 @@ nav.tabs .wrap{display:grid;grid-template-columns:repeat(4,1fr)}
 .sug button:first-child{border-top:0}
 .sug button[aria-selected="true"]{background:var(--accent-soft)}
 .sug .none{padding:14px;color:var(--muted);font-size:14px}
+.search{position:relative}
+.tsug button{display:block;grid-template-columns:none;padding:11px 14px;font-size:15px}
+.tsug b{font-weight:700}
 .selcard{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center}
 .step{display:grid;grid-template-columns:46px 1fr 46px;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:46px}
 .step button{border:0;background:var(--bg);font-size:22px;font-weight:600}
@@ -287,7 +290,8 @@ button.kpi{width:100%;text-align:left;cursor:pointer}
   <div class="wrap">
     <div class="brand"><h1>Boutique de Stoufa</h1><small id="sub">Pièces vélo &amp; moto</small></div>
     <div id="searchbox">
-      <div class="search"><input id="q" type="search" placeholder="Pièce, emplacement ou prix (0,700)…" autocomplete="off">
+      <div class="search"><input id="q" type="search" placeholder="Pièce, emplacement ou prix (0,700)…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="qsug" aria-expanded="false">
+        <div id="qsug" class="sug tsug" role="listbox" hidden></div>
         <select id="tri" aria-label="Trier"><option value="nom">A → Z</option><option value="prix-asc">Prix ↑</option><option value="prix-desc">Prix ↓</option></select></div>
       <div class="chips" id="chips"></div>
     </div>
@@ -429,7 +433,41 @@ document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('clic
   document.querySelectorAll('nav.tabs button').forEach(x=>{if(x===b)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});
   render(); window.scrollTo(0,0);
 }));
-$('#q').addEventListener('input',e=>{q=e.target.value;render()});
+$('#q').addEventListener('input',e=>{q=e.target.value;render();termSug()});
+/* Suggestions de termes (pas de pièces) : « ch » propose « chambre à air », « chaîne »…
+   Les termes viennent des noms des pièces : groupes de 1 à 4 mots, sans finir sur « à », « de »… */
+const PETITS=new Set(['a','à','de','du','des','d','la','le','les','l','en','et','pour','avec','sur','au','aux','un','une']);
+let termCache=null, termSrc=null, tIdx=-1;
+function termes(){
+  if(termSrc===produits&&termCache) return termCache;
+  const m=new Map();
+  produits.forEach(p=>{if(p.exemple)return;const ws=String(p.nom||'').toLowerCase().split(/[\s,;/()]+/).filter(Boolean);const vus=new Set();
+    for(let i=0;i<ws.length;i++){if(PETITS.has(norm(ws[i])))continue;
+      for(let n=1;n<=4&&i+n<=ws.length;n++){const t=ws.slice(i,i+n).join(' ');if(PETITS.has(norm(ws[i+n-1]))||vus.has(t))continue;vus.add(t);
+        const k=norm(t);const e=m.get(k)||{t,c:0,n};e.c++;m.set(k,e)}}});
+  // « chambre à » n'apporte rien si « chambre à air » apparaît autant de fois : on garde le plus long (sauf les mots seuls)
+  const l=[...m.entries()].filter(([k,e])=>e.n===1||![...m.entries()].some(([k2,e2])=>e2.n>e.n&&e2.c===e.c&&k2.startsWith(k+' ')));
+  termSrc=produits; termCache=l; return termCache;
+}
+function termSug(){
+  const box=$('#qsug'), inp=$('#q'), v=inp.value, k=norm(v).replace(/\s+/g,' ').trimStart();
+  tIdx=-1;
+  if(k.trim().length<2||/^[\d.,\s]+(dt)?$/.test(k)){box.hidden=true;inp.setAttribute('aria-expanded','false');return}
+  const l=termes().filter(([n])=>n.startsWith(k)&&n!==k.trim())
+    .sort((a,b)=>b[1].c-a[1].c||a[1].n-b[1].n||a[1].t.localeCompare(b[1].t)).slice(0,6);
+  if(!l.length){box.hidden=true;inp.setAttribute('aria-expanded','false');return}
+  box.innerHTML=l.map(([,e],i)=>`<button type="button" role="option" id="qs${i}" data-t="${esc(e.t)}"><b>${esc(e.t.slice(0,k.length))}</b>${esc(e.t.slice(k.length))}</button>`).join('');
+  box.hidden=false; inp.setAttribute('aria-expanded','true');
+  box.querySelectorAll('button').forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>choisirTerme(b.dataset.t)});
+}
+function choisirTerme(t){const inp=$('#q');inp.value=t;q=t;$('#qsug').hidden=true;inp.setAttribute('aria-expanded','false');render()}
+$('#q').addEventListener('keydown',e=>{const box=$('#qsug');if(box.hidden)return;const bs=[...box.querySelectorAll('button')];
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();tIdx=(tIdx+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length;
+    bs.forEach((b,i)=>b.setAttribute('aria-selected',i===tIdx));$('#q').setAttribute('aria-activedescendant','qs'+tIdx)}
+  else if(e.key==='Enter'&&tIdx>=0){e.preventDefault();choisirTerme(bs[tIdx].dataset.t)}
+  else if(e.key==='Escape'){box.hidden=true}});
+$('#q').addEventListener('blur',()=>setTimeout(()=>{$('#qsug').hidden=true;$('#q').setAttribute('aria-expanded','false')},150));
+$('#q').addEventListener('focus',termSug);
 let tri='nom'; $('#tri').addEventListener('change',e=>{tri=e.target.value;render()});
 /* Recherche par prix : « 0,700 », « 0.7 », « 0,700 dt » ou « 5 dt ». Un nombre seul cherche dans les noms.
    Compare au prix affiché (promo comprise) et au prix normal. */
