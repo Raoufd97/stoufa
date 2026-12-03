@@ -431,13 +431,12 @@ document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('clic
 }));
 $('#q').addEventListener('input',e=>{q=e.target.value;render()});
 let tri='nom'; $('#tri').addEventListener('change',e=>{tri=e.target.value;render()});
-/* Recherche par prix : « 0,700 », « 0.7 », « 0,700 dt », « 700 » (millimes) ou « 5 » (dinars).
+/* Recherche par prix : « 0,700 », « 0.7 », « 0,700 dt » ou « 5 dt ». Un nombre seul cherche dans les noms.
    Compare au prix affiché (promo comprise) et au prix normal. */
 function prixCherche(q){
-  const s=norm(q).replace(/\s+/g,'').replace(/(dt|dinars?|millimes?|mm)$/,'');
-  if(!/^\d+([.,]\d{1,3})?$/.test(s)) return null;
-  if(/[.,]/.test(s)) return [Math.round(parseFloat(s.replace(',','.'))*1000)];
-  const n=parseInt(s,10); return [n>=100?n:n*1000];
+  const s=norm(q).replace(/\s+/g,'');
+  const m=s.match(/^(\d+[.,]\d{1,3})(dt)?$/)||s.match(/^(\d+)dt$/);   // virgule ou « dt » obligatoire : « 700 » reste une recherche par nom
+  return m?[Math.round(parseFloat(m[1].replace(',','.'))*1000)]:null;
 }
 const auPrix=(p,c)=>c.some(v=>v===prixEff(p)||v===p.prixVente);
 $('#fab').addEventListener('click',()=>openForm(null));
