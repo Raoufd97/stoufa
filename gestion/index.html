@@ -460,11 +460,17 @@ function termSug(){
   box.hidden=false; inp.setAttribute('aria-expanded','true');
   box.querySelectorAll('button').forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>choisirTerme(b.dataset.t)});
 }
-function choisirTerme(t){const inp=$('#q');inp.value=t;q=t;$('#qsug').hidden=true;inp.setAttribute('aria-expanded','false');render()}
-$('#q').addEventListener('keydown',e=>{const box=$('#qsug');if(box.hidden)return;const bs=[...box.querySelectorAll('button')];
+function choisirTerme(t){const inp=$('#q');inp.value=t;q=t;fermeTermes();inp.blur();render()}
+/* Si on fait défiler la liste des pièces, les suggestions se ferment */
+document.addEventListener('touchstart',e=>{if(!$('#qsug').hidden&&!e.target.closest('#searchbox'))fermeTermes()},{passive:true});
+window.addEventListener('scroll',()=>{if(!$('#qsug').hidden&&document.activeElement!==$('#q'))fermeTermes()},{passive:true});
+function fermeTermes(){$('#qsug').hidden=true;$('#q').setAttribute('aria-expanded','false');tIdx=-1}
+$('#q').addEventListener('keydown',e=>{const box=$('#qsug');
+  if(e.key==='Enter'&&(box.hidden||tIdx<0)){e.preventDefault();fermeTermes();$('#q').blur();return}   // Entrée : on ferme la liste et le clavier pour parcourir les pièces
+  if(box.hidden)return;const bs=[...box.querySelectorAll('button')];
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();tIdx=(tIdx+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length;
     bs.forEach((b,i)=>b.setAttribute('aria-selected',i===tIdx));$('#q').setAttribute('aria-activedescendant','qs'+tIdx)}
-  else if(e.key==='Enter'&&tIdx>=0){e.preventDefault();choisirTerme(bs[tIdx].dataset.t)}
+  else if(e.key==='Enter'){e.preventDefault();choisirTerme(bs[tIdx].dataset.t);$('#q').blur()}
   else if(e.key==='Escape'){box.hidden=true}});
 $('#q').addEventListener('blur',()=>setTimeout(()=>{$('#qsug').hidden=true;$('#q').setAttribute('aria-expanded','false')},150));
 $('#q').addEventListener('focus',termSug);
