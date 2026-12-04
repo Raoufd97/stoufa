@@ -734,14 +734,14 @@ function openForm(id,dupId,opt={}){
     ${dup?`<p class="hint">Copie de « ${esc(s.nom)} ». Change ce qui est différent (nom, prix, photo…) puis ajoute la pièce.</p>`:''}
     ${opt.courseId?`<p class="hint">Pièce achetée à l'appro. Complète la fiche (photo, emplacement, prix) puis ajoute-la : l'achat sera noté dans le bilan.</p>`:''}
     <div class="photo"><div class="thumb" id="fthumb">${pic(s)?`<img src="${esc(pic(s))}" alt="">`:ICON}</div>
-      <div class="acts"><div style="display:flex;gap:6px;flex-wrap:wrap"><label class="btn pick">Appareil photo<input id="fcam" type="file" accept="image/*" capture="environment" aria-label="Prendre une photo"></label><label class="btn pick">Galerie<input id="fgal" type="file" accept="image/*" aria-label="Choisir une photo"></label></div><input class="paste" id="fpaste" type="text" inputmode="none" placeholder="…ou colle une photo ici" aria-label="Coller une photo de la pièce"><span class="hint" id="fpst"></span></div></div>
+      <div class="acts"><div style="display:flex;gap:6px;flex-wrap:wrap"><label class="btn pick">Appareil photo<input id="fcam" type="file" accept="image/*" capture="environment" aria-label="Prendre une photo"></label><label class="btn pick">Galerie<input id="fgal" type="file" accept="image/*" aria-label="Choisir une photo"></label><button class="btn" type="button" id="fprm" ${pic(s)?'':'hidden'}>Supprimer la photo</button></div><input class="paste" id="fpaste" type="text" inputmode="none" placeholder="…ou colle une photo ici" aria-label="Coller une photo de la pièce"><span class="hint" id="fpst"></span></div></div>
     <div class="field"><label for="fnom">Nom de la pièce</label><input id="fnom" value="${esc(f.nom)}" placeholder="ex. Chambre à air 26 pouces"></div>
     <div class="field"><span class="flabel">Catégorie</span><div class="seg" id="fcat">${Object.entries(CAT).map(([k,l])=>`<button type="button" data-c="${k}" aria-pressed="${f.categorie===k}">${l}</button>`).join('')}</div></div>
     <div class="field" id="fmodf" ${f.categorie==='moto'?'':'hidden'}><span class="flabel">Type de moto</span><p class="hint">Coche seulement si la pièce est propre à un type. Sans case cochée, elle compte comme commune à toutes les motos.</p><div class="chips mtags" id="fmod">${Object.entries(MOTO).map(([k,l])=>`<button class="chip" type="button" data-m="${k}" aria-pressed="${f.modeles.includes(k)}">${l}</button>`).join('')}</div></div>
     <div class="field"><span class="flabel">Emplacement dans la boutique</span>
       <p class="hint">Prends en photo l'étagère ou le tiroir, puis glisse ton doigt pour dessiner une flèche vers la pièce.</p>
       <div class="locbox" id="floc">${locSrc(s)?`<img src="${esc(locSrc(s))}" alt="Emplacement">`:`<span>Pas encore de photo d'emplacement</span>`}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap"><label class="btn pick">Photographier l'endroit<input id="lcam" type="file" accept="image/*" capture="environment" aria-label="Photographier l'emplacement"></label><label class="btn pick">Galerie<input id="lgal" type="file" accept="image/*" aria-label="Choisir une photo d'emplacement"></label><button class="btn" type="button" id="lredo" ${locSrc(s)?'':'hidden'}>Ajouter des flèches</button></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><label class="btn pick">Photographier l'endroit<input id="lcam" type="file" accept="image/*" capture="environment" aria-label="Photographier l'emplacement"></label><label class="btn pick">Galerie<input id="lgal" type="file" accept="image/*" aria-label="Choisir une photo d'emplacement"></label><button class="btn" type="button" id="lredo" ${locSrc(s)?'':'hidden'}>Ajouter des flèches</button><button class="btn" type="button" id="lprm" ${locSrc(s)?'':'hidden'}>Supprimer la photo</button></div>
       <input class="paste" id="lpaste" type="text" inputmode="none" placeholder="…ou colle une photo ici" aria-label="Coller une photo d'emplacement">
       <span class="hint" id="flst"></span>
       <label for="femp" class="flabel" style="margin-top:4px">Repère écrit (facultatif)</label><input id="femp" value="${esc(f.emplacement)}" placeholder="ex. A3, vitrine, tiroir du bas" autocapitalize="characters"></div>
@@ -793,7 +793,7 @@ function openForm(id,dupId,opt={}){
       st('Envoi de la photo…');
       const r=await storeImage(blob,(m,q)=>compress(file,m,q));
       if(newPhoto&&newPhoto.id&&assets){try{await assets.delete(newPhoto.id)}catch(e){}}
-      newPhoto=r; $('#fthumb').innerHTML=`<img src="${esc(r.url)}" alt="">`; st('Photo prête. Pense à enregistrer.');
+      newPhoto=r; $('#fthumb').innerHTML=`<img src="${esc(r.url)}" alt="">`; st('Photo prête. Pense à enregistrer.'); $('#fprm').hidden=false;
     }catch(e){st("La photo n'a pas pu être ajoutée ("+e.message+").")}
     finally{busy(false)}
   }
@@ -808,7 +808,7 @@ function openForm(id,dupId,opt={}){
       const r=await storeImage(blob,(m,q)=>toBlobScaled(cv,cv.width,cv.height,m,q));
       if(newLoc&&newLoc.id&&assets){try{await assets.delete(newLoc.id)}catch(e){}}
       newLoc=r; $('#floc').innerHTML=`<img src="${esc(r.url)}" alt="Emplacement">`; st('Emplacement prêt. Pense à enregistrer.');
-      const rd=$('#lredo'); if(rd) rd.hidden=false;
+      const rd=$('#lredo'); if(rd) rd.hidden=false; $('#lprm').hidden=false;
     }catch(e){st(e&&e.message==='lecture'?BADFMT:"La photo n'a pas pu être ajoutée ("+((e&&e.message)||'erreur')+").")}
     finally{busy(false)}
   }
@@ -825,6 +825,12 @@ function openForm(id,dupId,opt={}){
   ['fpaste','lpaste'].forEach(k=>$('#'+k).addEventListener('input',e=>{e.target.value=''}));
   ['fcam','fgal'].forEach(k=>{const i=$('#'+k);i.addEventListener('change',()=>handleFile(i))});
   ['lcam','lgal'].forEach(k=>{const i=$('#'+k);i.addEventListener('change',()=>{const file=i.files&&i.files[0];i.value='';if(file)handleLoc(file)})});
+  /* Supprimer une photo : prise en compte à l'enregistrement (id vide = plus de photo) */
+  const VIDE={id:null,data:null,url:''};
+  $('#fprm').onclick=async()=>{if(newPhoto&&newPhoto.id&&assets){try{await assets.delete(newPhoto.id)}catch(e){}}
+    newPhoto=VIDE; $('#fthumb').innerHTML=ICON; $('#fprm').hidden=true; $('#fpst').textContent='Photo retirée. Pense à enregistrer.'};
+  $('#lprm').onclick=async()=>{if(newLoc&&newLoc.id&&assets){try{await assets.delete(newLoc.id)}catch(e){}}
+    newLoc=VIDE; $('#floc').innerHTML=`<span>Pas encore de photo d'emplacement</span>`; $('#lprm').hidden=true; $('#lredo').hidden=true; $('#flst').textContent="Photo d'emplacement retirée. Pense à enregistrer."};
   $('#lredo').onclick=async()=>{
     const src=newLoc?newLoc.url:locSrc(s); if(!src) return;
     try{const b=await (await fetch(src)).blob();handleLoc(b)}catch(e){$('#flst').textContent="Impossible d'ouvrir la photo actuelle."}
