@@ -1437,8 +1437,6 @@ function renderBilan(){
   const valAchat=produits.reduce((a,p)=>a+(known(p.prixAchat)?(p.stock||0)*p.prixAchat:0),0);
   const valVente=produits.reduce((a,p)=>a+(known(p.prixVente)?(p.stock||0)*p.prixVente:0),0);
   const nSansPrix=produits.filter(incomplet).length;
-  const agg={}; mouvements.filter(m=>m.type==='vente'&&moisKey(m.date)===moisSel).forEach(m=>{const a=agg[m.produitId]||(agg[m.produitId]={nom:m.nom,q:0,ca:null,mg:null});a.q+=m.qte;if(known(m.prixVente))a.ca=(a.ca||0)+m.qte*m.prixVente;if(known(m.prixVente)&&known(m.prixAchat))a.mg=(a.mg||0)+m.qte*(m.prixVente-m.prixAchat)});
-  const top=Object.values(agg).sort((a,b)=>(b.mg??-1e9)-(a.mg??-1e9));
   const rach=produits.filter(p=>(p.stock||0)<=(p.seuil||0)).sort((a,b)=>(a.stock||0)-(b.stock||0));
 
   view.innerHTML=`${tresoHTML()}<div class="monthsel"><button class="iconbtn" type="button" id="mprev" aria-label="Mois précédent" ${idx<=0?'disabled':''}>‹</button><h2>${esc(moisLabel(moisSel))}</h2><button class="iconbtn" type="button" id="mnext" aria-label="Mois suivant" ${idx>=sorted.length-1?'disabled':''}>›</button></div>
@@ -1450,15 +1448,16 @@ function renderBilan(){
       <div class="labels">${st6.map(x=>`<span>${esc(moisLabel(x.k,{month:'short'}))}<b class="mgv num">${x.mg?nfi.format(Math.round(x.mg/1000)):''}</b></span>`).join('')}</div>
       <div class="legend"><span><i style="background:var(--accent-soft)"></i>Chiffre d'affaires (en haut)</span><span><i style="background:var(--accent)"></i>Marge (sous le mois)</span></div>
       <p class="hint" style="margin-top:6px">En dinars, arrondi. Touche un mois pour voir son détail.</p></div>
-    <h3 class="section-h">Ventes du mois</h3>
-    ${top.length?`<div class="list">${(ventesAll?top:top.slice(0,VLIM)).map(a=>`<div class="lrow"><div class="info"><div style="font-weight:600;overflow-wrap:anywhere">${esc(a.nom)}</div><div class="meta num">${a.q} vendu${a.q>1?'s':''} · ${a.ca===null?'prix de vente ?':dt(a.ca)}</div></div>${a.mg===null?`<div class="noprice">Marge ?</div>`:`<div class="prix num">+${pf(a.mg)}</div>`}</div>`).join('')}</div>${top.length>VLIM?`<button type="button" class="morebtn" id="vmore">${ventesAll?'Afficher moins':`Afficher plus (${top.length-VLIM})`}</button>`:''}`:`<div class="empty"><p>Pas encore de ventes ce mois-ci. Elles apparaissent après un comptage.</p></div>`}
-    ${(()=>{const vm=mouvements.filter(m=>m.type==='vente'&&moisKey(m.date)===moisSel).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-      return vm.length?`<details class="prixbox" id="vdet" ${venteOpen?'open':''}><summary><span>Détail des ventes (${vm.length}) <span class="muted" style="font-weight:500">· annuler une vente</span></span></summary>
-      ${(vdetAll?vm:vm.slice(0,VLIM)).map(m=>`<div class="lrow"><div class="info"><div style="font-weight:600;overflow-wrap:anywhere">${esc(m.nom||'Pièce')}</div>
+    <h3 class="section-h">Ventes du mois${(()=>{const n=mouvements.filter(m=>m.type==='vente'&&moisKey(m.date)===moisSel).length;return n?' ('+n+')':''})()}</h3>
+    ${(()=>{/* Une seule liste : chaque vente, la plus récente en haut */
+      const vm=mouvements.filter(m=>m.type==='vente'&&moisKey(m.date)===moisSel).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+      if(!vm.length) return `<div class="empty"><p>Pas encore de ventes ce mois-ci. Elles apparaissent après un comptage ou quand tu notes une vente.</p></div>`;
+      return `<div class="list">${(ventesAll?vm:vm.slice(0,VLIM)).map(m=>{const mg=known(m.prixVente)&&known(m.prixAchat)?m.qte*(m.prixVente-m.prixAchat):null;
+        return `<div class="lrow"><div class="info"><div style="font-weight:600;overflow-wrap:anywhere">${esc(m.nom||'Pièce')}</div>
         <div class="meta num">${esc(new Date(m.date).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))} · ${m.qte} × ${known(m.prixVente)?pf(m.prixVente):'prix ?'}${known(m.prixVente)?' = '+dt(m.qte*m.prixVente):''} · ${m.source==='manuelle'?'notée':'comptage'}</div></div>
-        <button class="undo" type="button" data-vundo="${esc(m.id)}">Annuler</button></div>`).join('')}
-      ${vm.length>VLIM?`<div style="padding:0 12px"><button type="button" class="morebtn" id="vdmore">${vdetAll?'Afficher moins':`Afficher plus (${vm.length-VLIM})`}</button></div>`:''}
-      <p class="hint" style="padding:0 12px 12px">« Annuler » retire la vente du bilan. Pour une vente notée, la quantité revient dans le stock. Pour une vente trouvée au comptage, le stock compté ne change pas.</p></details>`:''})()}
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${mg===null?`<div class="noprice">Marge ?</div>`:`<div class="prix num">+${pf(mg)}</div>`}<button class="undo" type="button" data-vundo="${esc(m.id)}">Annuler</button></div></div>`}).join('')}</div>
+      ${vm.length>VLIM?`<button type="button" class="morebtn" id="vmore">${ventesAll?'Afficher moins':`Afficher plus (${vm.length-VLIM})`}</button>`:''}
+      <p class="hint">« Annuler » retire la vente du bilan. Pour une vente notée, la quantité revient dans le stock. Pour une vente trouvée au comptage, le stock compté ne change pas.</p>`})()}
     <h3 class="section-h">Stock actuel</h3>
     <div class="kpis"><div class="kpi"><span>Valeur au prix d'achat</span><b class="num">${dt(valAchat)}</b></div><div class="kpi"><span>Si tout est vendu</span><b class="num">${dt(valVente)}</b></div></div>
     ${nSansPrix?`<p class="hint">${nSansPrix} pièce${nSansPrix>1?'s':''} sans prix complet ne ${nSansPrix>1?'sont':'est'} pas comptée${nSansPrix>1?'s':''} dans ces totaux. Filtre « Prix manquant » dans l'onglet Stock pour les compléter.</p>`:''}
@@ -1469,9 +1468,7 @@ function renderBilan(){
       <button class="btn block" type="button" id="zport">Sauvegarde complète avec photos (.zip)</button></div>`:''}`;
   $('#mprev').onclick=()=>{if(idx>0){moisSel=sorted[idx-1];render()}};
   view.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{moisSel=b.dataset.mk;render()});
-  const vd=$('#vdet'); if(vd) vd.addEventListener('toggle',()=>{venteOpen=vd.open});
   const vmb=$('#vmore'); if(vmb) vmb.onclick=()=>{ventesAll=!ventesAll;render();if(!ventesAll){const h=$('#vmore');if(h)h.scrollIntoView({block:'center'})}};
-  const vdb=$('#vdmore'); if(vdb) vdb.onclick=()=>{vdetAll=!vdetAll;render();if(!vdetAll){const h=$('#vdmore');if(h)h.scrollIntoView({block:'center'})}};
   view.querySelectorAll('[data-vundo]').forEach(b=>b.onclick=async()=>{
     if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Confirmer ?';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent='Annuler'}},3500);return}
     const m=mouvements.find(x=>x.id===b.dataset.vundo); if(!m) return; b.disabled=true;
