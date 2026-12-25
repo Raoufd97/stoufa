@@ -1338,11 +1338,21 @@ function openAppro(k,keep){
       <button class="btn primary" type="button" id="aremok">Enregistrer la remise</button></div>`:''}
     <div class="field"><span class="flabel">Facture${fs.length>1?'s':''}</span>${fs.length?fgrid(fs,true):'<p class="hint">Pas encore de photo de facture.</p>'}${factureUI('s')}</div>
     <div class="field"><span class="flabel">Détail</span>
-    ${l.length?`<div class="list">${l.map(m=>{const p=produits.find(x=>x.id===m.produitId);return `<div class="lrow"><div class="aline">${thumb(p||{},'sm')}<div style="min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${esc(m.nom||(p&&p.nom)||'Pièce')}${m.dejaRecu?' <span class="tagok">reçu avant, payé ce jour</span>':''}</div>
+    ${l.length?`<div class="list">${l.map(m=>{const p=produits.find(x=>x.id===m.produitId);return `<div class="lrow"><div class="aline">${thumb(p||{},'sm')}<div style="min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${esc(m.nom||(p&&p.nom)||'Pièce')}${m.ajoutManuel?' <span class="tagok">ajouté à la main</span>':m.dejaRecu?' <span class="tagok">reçu avant, payé ce jour</span>':''}</div>
       <div class="meta num">${m.qte} × ${known(m.prixAchat)?pf(m.prixAchat)+(rem?' → '+pf(Math.round(m.prixAchat*f)):'')+' = '+dt(Math.round(m.qte*m.prixAchat*f)):"prix d'achat ?"}</div></div></div>
-      <button class="undo" type="button" data-un="${esc(m.id)}">Annuler</button></div>`}).join('')}
+      <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end"><button class="undo" type="button" data-fix="${esc(m.id)}">Corriger</button><button class="undo" type="button" data-un="${esc(m.id)}">Annuler</button></div></div>
+      <div class="lrow" id="fix-${esc(m.id)}" hidden style="grid-template-columns:1fr"><div class="row2"><div class="field"><label>Quantité</label><input class="fxq" inputmode="numeric" value="${esc(String(m.qte||''))}"></div>
+        <div class="field"><label>Prix d'achat unitaire (millimes)</label><input class="fxp mm" inputmode="numeric" value="${known(m.prixAchat)?esc(String(m.prixAchat)):''}" placeholder="ex. 3500 ou 3,5">${mmHint(m.prixAchat)}</div></div>
+        <div class="actions"><button class="btn primary" type="button" data-fxok="${esc(m.id)}">Enregistrer</button><button class="btn danger" type="button" data-fxdel="${esc(m.id)}">Retirer la ligne</button></div>
+        <p class="hint" style="margin:0">Corrige seulement l'appro : le stock ne bouge pas.</p></div>`}).join('')}
       <div class="lrow"><b>Total${rem?' après remise':''}</b><b class="prix num">${dt(tot-rem)}</b></div></div>
-      <p class="hint">« Annuler » retire l'achat du bilan et enlève la quantité du stock.</p>`:`<p class="hint">Aucune pièce mise en stock ce jour-là.</p>`}</div>`);
+      <p class="hint">« Corriger » change la quantité ou le prix sans toucher au stock. « Annuler » retire l'achat du bilan et enlève la quantité du stock.</p>`:`<p class="hint">Aucune pièce mise en stock ce jour-là.</p>`}</div>
+    <div class="box"><div class="flabel">Ajouter une pièce oubliée</div>
+      <p class="hint">Pour une pièce achetée ce jour-là mais pas notée dans l'appro. Le stock ne change pas (corrige-le dans la fiche si besoin).</p>
+      <div class="field"><label for="axq">Pièce</label><div class="combo"><input id="axq" type="text" autocomplete="off" placeholder="Chercher une pièce du stock…"><div id="axsug" class="sug" hidden></div></div><span class="hint" id="axsel"></span></div>
+      <div class="row2"><div class="field"><label for="axn">Quantité</label><input id="axn" inputmode="numeric" value="1"></div>
+        <div class="field"><label for="axp">Prix d'achat unitaire (millimes)</label><input id="axp" class="mm" inputmode="numeric" placeholder="ex. 3500 ou 3,5"><span class="mmhint"></span></div></div>
+      <button class="btn primary block" type="button" id="axok">Ajouter à cet appro</button></div>`);
   apSheet=k; $('#panel').scrollTop=sc;
   bindFgrid($('#panel'),k); bindFacture(k,'s');
   const ri=$('#arem');
@@ -1361,6 +1371,38 @@ function openAppro(k,keep){
           if(!plusRecent) await db.doc('produits/'+p.id).update({coutNet:v?Math.round(m.prixAchat*fac):null});}
         toast(v?'Remise enregistrée : '+dt(v):'Remise retirée');
       }catch(e){toast('Remise non enregistrée, réessaie.');b.disabled=false}};}
+  /* Corriger une ligne : quantité et prix, sans toucher au stock */
+  $('#panel').querySelectorAll('[data-fix]').forEach(b=>b.onclick=()=>{const r=$('#fix-'+b.dataset.fix);if(r){r.hidden=!r.hidden;if(!r.hidden)r.querySelector('.fxq').focus()}});
+  $('#panel').querySelectorAll('[data-fxok]').forEach(b=>b.onclick=async()=>{const r=$('#fix-'+b.dataset.fxok),m=mouvements.find(x=>x.id===b.dataset.fxok);if(!r||!m)return;
+    const qn=int(r.querySelector('.fxq').value), pa=pn(r.querySelector('.fxp').value);
+    if(!qn||qn<1){toast('Indique une quantité.');return}
+    b.disabled=true;
+    try{await db.doc('mouvements/'+m.id).update({qte:qn,prixAchat:pa});blurActive();toast('Ligne corrigée (stock inchangé)');openAppro(k,true)}
+    catch(e){toast('Correction impossible, réessaie.');b.disabled=false}});
+  $('#panel').querySelectorAll('[data-fxdel]').forEach(b=>b.onclick=async()=>{
+    if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Confirmer ?';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent='Retirer la ligne'}},3500);return}
+    b.disabled=true;
+    try{await db.doc('mouvements/'+b.dataset.fxdel).delete();blurActive();toast("Ligne retirée de l'appro (stock inchangé)");openAppro(k,true)}
+    catch(e){toast('Suppression impossible.');b.disabled=false}});
+  /* Ajouter une pièce oubliée à cet appro (enregistrée comme « reçu avant » : le stock ne bouge pas) */
+  {let sel=null;const q=$('#axq'),sg=$('#axsug');
+    const pick=p=>{sel=p;q.value=p.nom;sg.hidden=true;$('#axsel').textContent='';
+      if(known(p.prixAchat)&&!$('#axp').value){$('#axp').value=p.prixAchat;$('#axp').dispatchEvent(new Event('input',{bubbles:true}))}};
+    q.addEventListener('input',()=>{sel=null;const v=q.value.trim();if(!v){sg.hidden=true;return}
+      const r=cherche(produits,v,txtP).items.slice(0,6);
+      if(!r.length){sg.innerHTML='<div class="none">Aucune pièce ne correspond.</div>';sg.hidden=false;return}
+      sg.innerHTML=r.map(x=>`<button type="button" data-id="${esc(x.id)}">${thumb(x,'sm')}<div style="min-width:0;font-weight:600;overflow-wrap:anywhere">${esc(x.nom)}</div><span class="num">${known(x.prixAchat)?pf(x.prixAchat):''}</span></button>`).join('');sg.hidden=false;
+      sg.querySelectorAll('button').forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>pick(produits.find(x=>x.id===b.dataset.id))})});
+    q.addEventListener('blur',()=>setTimeout(()=>{sg.hidden=true},150));
+    $('#axok').onclick=async()=>{const b=$('#axok');
+      if(!sel){toast('Choisis une pièce dans la liste.');q.focus();return}
+      const qn=int($('#axn').value), pa=pn($('#axp').value);
+      if(!qn||qn<1){toast('Indique une quantité.');return}
+      if(pa===null){toast("Indique le prix d'achat.");$('#axp').focus();return}
+      b.disabled=true;
+      try{await db.collection('mouvements').add({type:'achat',dejaRecu:true,ajoutManuel:true,produitId:sel.id,nom:sel.nom,qte:qn,prixAchat:pa,prixVente:known(sel.prixVente)?sel.prixVente:null,date:isoOf(k)});
+        blurActive();toast('+'+qn+' × '+sel.nom+" ajouté à l'appro (stock inchangé)");openAppro(k,true)}
+      catch(e){toast('Ajout impossible, réessaie.');b.disabled=false}};}
   $('#panel').querySelectorAll('[data-un]').forEach(b=>b.onclick=async()=>{
     if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Confirmer ?';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent='Annuler'}},3500);return}
     const m=mouvements.find(x=>x.id===b.dataset.un); if(!m) return; b.disabled=true;
