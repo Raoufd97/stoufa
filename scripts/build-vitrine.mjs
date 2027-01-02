@@ -133,7 +133,7 @@ function page({ rel, path, title, desc, h1, body, ld = [], og = {}, bodyClass = 
   const canonical = SITE + '/' + path;
   const ldAll = [{
     '@context': 'https://schema.org', '@type': 'BicycleStore', '@id': SITE + '/#boutique', name: NOM, url: SITE + '/',
-    image: SITE + '/assets/boutique-devanture.webp', foundingDate: DEPUIS,
+    image: SITE + '/assets/boutique-devanture.webp', logo: SITE + '/assets/logo.png', foundingDate: DEPUIS,
     description: `Pièces de rechange vélo, mobylette, Peugeot 103 et Vespa à ${VILLE} depuis ${DEPUIS}.`,
     telephone: B.telephone || undefined,
     address: { '@type': 'PostalAddress', streetAddress: B.adresse ? B.adresse.split(',')[0] : undefined, addressLocality: VILLE, addressRegion: 'Ben Arous', addressCountry: 'TN' },
@@ -156,8 +156,8 @@ function page({ rel, path, title, desc, h1, body, ld = [], og = {}, bodyClass = 
 <meta property="og:url" content="${esc(canonical)}">
 <meta property="og:image" content="${esc(og.image || SITE + '/assets/boutique-interieur.webp')}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="${rel}icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="${rel}icon-180.png">
+<link rel="icon" href="${rel}icon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="${rel}icon-180.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
@@ -167,7 +167,7 @@ function page({ rel, path, title, desc, h1, body, ld = [], og = {}, bodyClass = 
 <body class="${bodyClass}" data-rel="${rel}">
 <header class="top">
   <div class="wrap top-in">
-    <a class="logo" href="${rel}"><span class="logo-name">Atelier<br>Mustapha Attia</span><span class="stamp">depuis<b>${esc(DEPUIS)}</b></span></a>
+    <a class="logo" href="${rel}"><img class="logo-img" src="${rel}icon.svg?v=2" alt="" width="46" height="46"><span class="logo-name">Atelier<br>Mustapha Attia</span><span class="stamp">depuis<b>${esc(DEPUIS)}</b></span></a>
     <nav class="top-nav" aria-label="Menu">
       <a href="${rel}#catalogue">Catalogue</a><a href="${rel}#boutique">La boutique</a>
     </nav>
@@ -177,7 +177,7 @@ function page({ rel, path, title, desc, h1, body, ld = [], og = {}, bodyClass = 
 ${body}
 <footer class="foot">
   <div class="wrap foot-in">
-    <div><p class="foot-name">${esc(NOM)}</p><p>Pièces de rechange vélo, mobylette, Peugeot 103 et Vespa à ${esc(VILLE)} depuis ${esc(DEPUIS)}.</p></div>
+    <div><img class="foot-logo" src="${rel}assets/logo.webp" alt="Logo de l'${esc(NOM)}, ${esc(VILLE)}" width="112" height="112" loading="lazy"><p class="foot-name">${esc(NOM)}</p><p>Pièces de rechange vélo, mobylette, Peugeot 103 et Vespa à ${esc(VILLE)} depuis ${esc(DEPUIS)}.</p></div>
     <ul class="facts">
       <li>${ICONS.pin}<span>${esc(B.adresse || VILLE)}${B.googleMaps ? ` · <a href="${esc(B.googleMaps)}" target="_blank" rel="noopener">Itinéraire</a>` : ''}</span></li>
       ${B.horaires ? `<li>${ICONS.clock}<span>${esc(B.horaires)}</span></li>` : ''}
